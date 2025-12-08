@@ -1,559 +1,294 @@
-# MCP Starter Server
+# OpenRouter Agent Tools - MCP Server
 
-[![Deploy to mcp-use](https://cdn.mcp-use.com/deploy.svg)](https://mcp-use.com/deploy/start?repository-url=https%3A%2F%2Fgithub.com%2Fmcp-use%2Fmcp-use%2Ftree%2Fmain%2Flibraries%2Ftypescript%2Fpackages%2Fcreate-mcp-use-app%2Fsrc%2Ftemplates%2Fstarter&branch=main&project-name=starter-template&build-command=npm+install&start-command=npm+run+build+%26%26+npm+run+start&port=3000&runtime=node&base-image=node%3A18)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![Node.js](https://img.shields.io/badge/Node.js-18+-green.svg)](https://nodejs.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.9+-blue.svg)](https://www.typescriptlang.org/)
 
-A comprehensive MCP server template with examples of tools, resources, prompts, and all UIResource types.
+An MCP (Model Context Protocol) server that bridges AI agents running on OpenRouter with local system capabilities. It exposes file operations, process management, and command execution through the MCP protocol, enabling the x-ai/grok-4.1-fast model to interact with your system intelligently.
 
-> 📚 **[View Full Documentation](https://docs.mcp-use.com/typescript/getting-started/quickstart)** - Complete guides, API references, and tutorials
+## Security Warning ⚠️
+
+**THIS SERVER PROVIDES DIRECT SYSTEM ACCESS. READ BEFORE USING.**
+
+This MCP server grants unrestricted access to:
+- Your entire file system
+- All shell commands with user privileges
+- Running process information
+- Any capability of the running user account
+
+**This server is NOT suitable for production or untrusted environments.**
+
+For critical security details, file access restrictions, and recommended safeguards, see the [Security Warnings section in USAGE.md](./docs/USAGE.md#security-warnings).
 
 ## Features
 
-- **🛠️ Tools**: Regular MCP tools and API integrations
-- **📦 Resources**: Static and dynamic resources
-- **📝 Prompts**: Reusable prompt templates
-- **🎨 UIResources**: Three types of interactive widgets
-  - External URL (React iframe widgets)
-  - Remote DOM (MCP-UI components)
-  - Apps SDK (OpenAI ChatGPT compatible)
-- **🔥 Hot Reload**: Development server with auto-reload
-- **🔍 Inspector UI**: Built-in testing interface
-- **✅ TypeScript**: Full type safety
+**9 System Tools:**
+- 🗂️ **File System** (6 tools): `read_file`, `write_file`, `list_directory`, `create_directory`, `delete_file`, `get_file_info`
+- ⚙️ **Process Management** (2 tools): `execute_command`, `list_processes`
+- 🤖 **AI Integration** (1 tool): `ask_grok` - Query the OpenRouter Grok model with access to all tools
 
-## What's Included
+**Framework & Integration:**
+- Built on **mcp-use** framework for reliable MCP protocol support
+- Integrated with **x-ai/grok-4.1-fast** model on OpenRouter
+- TypeScript with full type safety
+- Hot reload development mode with Inspector UI
 
-This starter template demonstrates all major MCP features:
+## Quick Start
 
-### 1. Traditional Tools
+### Prerequisites
 
-```typescript
-server.tool({
-  name: 'greet',
-  description: 'Greet someone by name',
-  inputs: [{ name: 'name', type: 'string', required: true }],
-  cb: async ({ name }) => {
-    return { content: [{ type: 'text', text: `Hello, ${name}!` }] }
-  },
-})
-```
+- Node.js 18 or higher
+- npm 8 or higher
+- OpenRouter API key (free tier available)
 
-### 2. Resources
+### 1. Get an OpenRouter API Key
 
-```typescript
-server.resource({
-  name: 'config',
-  uri: 'config://settings',
-  mimeType: 'application/json',
-  readCallback: async () => ({
-    /* ... */
-  }),
-})
-```
+1. Visit https://openrouter.ai
+2. Sign up (free) or log in
+3. Go to your [API Keys page](https://openrouter.ai/keys)
+4. Copy your API key (starts with `sk-or-v1-`)
 
-### 3. Prompts
-
-```typescript
-server.prompt({
-  name: 'review-code',
-  description: 'Review code for best practices',
-  args: [{ name: 'code', type: 'string', required: true }],
-  cb: async ({ code }) => {
-    /* ... */
-  },
-})
-```
-
-### 4. UIResources (3 Types)
-
-#### A. External URL (Iframe Widget)
-
-React components served from your filesystem:
-
-```typescript
-server.uiResource({
-  type: 'externalUrl',
-  name: 'kanban-board',
-  widget: 'kanban-board',
-  title: 'Kanban Board',
-  props: {
-    /* ... */
-  },
-})
-```
-
-#### B. Remote DOM (MCP-UI Components)
-
-Lightweight widgets using MCP-UI React components:
-
-```typescript
-server.uiResource({
-  type: 'remoteDom',
-  name: 'quick-poll',
-  script: `/* Remote DOM script */`,
-  framework: 'react',
-  props: {
-    /* ... */
-  },
-})
-```
-
-#### C. Apps SDK (ChatGPT Compatible)
-
-OpenAI Apps SDK widgets for ChatGPT integration:
-
-```typescript
-server.uiResource({
-  type: 'appsSdk',
-  name: 'pizzaz-map-apps-sdk',
-  htmlTemplate: `<div id="pizzaz-root"></div>`,
-  appsSdkMetadata: {
-    /* OpenAI metadata */
-  },
-})
-```
-
-## Getting Started
-
-### Installation
+### 2. Clone & Install
 
 ```bash
-# Install dependencies
+git clone https://github.com/your-org/openrouter-mcp-server.git
+cd openrouter-mcp-server
 npm install
 ```
 
-### Development
+### 3. Configure Environment
 
 ```bash
-# Start development server with hot reloading
+cp .env.example .env
+```
+
+Edit `.env` and add your API key:
+
+```bash
+OPENROUTER_API_KEY=sk-or-v1-your-actual-api-key-here
+```
+
+### 4. Start the Server
+
+**Development mode (with hot reload):**
+```bash
 npm run dev
 ```
 
-This starts:
-
-- MCP server on port 3000
-- Widget serving at `/mcp-use/widgets/*`
-- Inspector UI at `/inspector`
-
-### Production
-
+**Production mode:**
 ```bash
-# Build the server and widgets
 npm run build
-
-# Run the built server
 npm start
 ```
 
-## Project Structure
+Expected output:
+```
+OpenRouter Agent Tools MCP Server running on port 3000
+Inspector available at: http://localhost:3000/inspector
+```
 
-```
-starter/
-├── src/
-│   ├── server.ts          # Main server configuration
-│   └── remoteDom/         # Remote DOM scripts
-│       └── index.ts       # Quick poll script
-├── resources/             # React widget components (root level!)
-│   └── kanban-board.tsx
-├── index.ts               # Entry point
-├── package.json
-├── tsconfig.json
-└── README.md
-```
+### 5. Test with Inspector UI
+
+Open http://localhost:3000/inspector in your browser to:
+- Browse all available tools
+- Test tools interactively
+- See responses and error messages
+- Verify your setup is working
 
 ## Available Tools
 
-### `greet`
+### File System Tools
 
-Simple greeting tool demonstrating basic tool structure.
+| Tool | Description | Parameters |
+|------|-------------|------------|
+| `read_file` | Read file contents | `path` (string) |
+| `write_file` | Write to file | `path`, `content` (strings) |
+| `list_directory` | List directory contents | `path` (string) |
+| `create_directory` | Create new directory | `path` (string) |
+| `delete_file` | Delete a file | `path` (string) |
+| `get_file_info` | Get file metadata (size, dates) | `path` (string) |
 
-```typescript
-await client.callTool('greet', { name: 'Alice' })
-// Returns: "Hello, Alice! Welcome to MCP."
-```
+### Process Tools
 
-### `fetch-weather`
+| Tool | Description | Parameters |
+|------|-------------|------------|
+| `execute_command` | Run shell commands | `command` (string), `cwd` (optional) |
+| `list_processes` | List running processes | None |
 
-Demonstrates async operations and external API calls.
+### AI Agent Tool
 
-```typescript
-await client.callTool('fetch-weather', { city: 'London' })
-// Returns: Weather information from wttr.in
-```
+| Tool | Description | Parameters |
+|------|-------------|------------|
+| `ask_grok` | Query Grok with tool access | `query` (string), `system_prompt` (optional) |
 
-### `ui_kanban-board`
+## Usage Examples
 
-Interactive Kanban board widget (External URL).
+### Example 1: List Files in a Directory
 
-```typescript
-await client.callTool('ui_kanban-board', {
-  initialTasks: [{ id: '1', title: 'Task 1' /* ... */ }],
-  theme: 'dark',
-})
-```
+**Using Inspector:**
+1. Select `list_directory` tool
+2. Enter path: `/tmp`
+3. Click Execute
 
-### `ui_quick-poll`
+**Response:** Shows all files and directories in `/tmp`
 
-Quick polling widget (Remote DOM).
+### Example 2: Use Grok to Create a Report
 
-```typescript
-await client.callTool('ui_quick-poll', {
-  question: 'Favorite framework?',
-  options: ['React', 'Vue', 'Svelte'],
-})
-```
-
-### `ui_pizzaz-map-apps-sdk`
-
-Pizza location map (Apps SDK).
-
-```typescript
-await client.callTool('ui_pizzaz-map-apps-sdk', {
-  pizzaTopping: 'pepperoni',
-})
-```
-
-## Available Resources
-
-### `config://settings`
-
-Server configuration resource.
-
-```typescript
-await client.readResource('config://settings')
-```
-
-### `ui://widget/kanban-board`
-
-Static Kanban board widget with defaults.
-
-```typescript
-await client.readResource('ui://widget/kanban-board')
-```
-
-### `ui://widget/quick-poll`
-
-Static quick poll widget with defaults.
-
-```typescript
-await client.readResource('ui://widget/quick-poll')
-```
-
-### `ui://widget/pizzaz-map-apps-sdk`
-
-Static pizza map widget.
-
-```typescript
-await client.readResource('ui://widget/pizzaz-map-apps-sdk')
-```
-
-## Available Prompts
-
-### `review-code`
-
-Code review prompt template.
-
-```typescript
-await client.getPrompt('review-code', { code: 'const x = 1;' })
-```
-
-## Customization Guide
-
-### Adding New Tools
-
-1. Add to `src/server.ts`:
-
-```typescript
-server.tool({
-  name: 'my-tool',
-  description: 'My custom tool',
-  inputs: [{ name: 'param', type: 'string', required: true }],
-  cb: async ({ param }) => {
-    // Your logic here
-    return {
-      content: [{ type: 'text', text: `Result: ${param}` }],
-    }
-  },
-})
-```
-
-### Adding New React Widgets
-
-1. Create widget in `resources/my-widget.tsx` (at root level):
-
-```tsx
-import React from 'react'
-import { createRoot } from 'react-dom/client'
-
-const MyWidget: React.FC = () => {
-  return <div>My Widget</div>
-}
-
-const container = document.getElementById('widget-root')
-if (container) {
-  createRoot(container).render(<MyWidget />)
+```json
+{
+  "query": "Create a file called report.txt in /tmp containing today's date and time, then list all .txt files in /tmp",
+  "system_prompt": "You are a helpful assistant. Be concise and accurate."
 }
 ```
 
-2. Register in `src/server.ts`:
+Grok will:
+1. Understand you want to create a file with date/time
+2. Use `execute_command` to get current date
+3. Use `write_file` to create the report
+4. Use `execute_command` or list_directory to find txt files
+5. Return the results
 
-```typescript
-server.uiResource({
-  type: 'externalUrl',
-  name: 'my-widget',
-  widget: 'my-widget',
-  title: 'My Widget',
-  description: 'My custom widget',
-})
+### Example 3: Execute a Command Directly
+
+```json
+{
+  "command": "npm list --depth=0",
+  "cwd": "/Users/username/projects/my-app"
+}
 ```
 
-### Adding Remote DOM Widgets
-
-1. Create script in `src/remoteDom/my-script.ts`:
-
-```typescript
-export const myScript = `
-  const container = document.createElement('ui-stack');
-  container.setAttribute('direction', 'column');
-
-  const text = document.createElement('ui-text');
-  text.textContent = 'Hello from Remote DOM!';
-  container.appendChild(text);
-
-  root.appendChild(container);
-`
-```
-
-2. Register in `src/server.ts`:
-
-```typescript
-import { myScript } from './remoteDom/my-script'
-
-server.uiResource({
-  type: 'remoteDom',
-  name: 'my-remote-widget',
-  script: myScript,
-  framework: 'react',
-  encoding: 'text',
-})
-```
-
-### Adding Resources
-
-```typescript
-server.resource({
-  name: 'my-resource',
-  uri: 'custom://my-data',
-  mimeType: 'application/json',
-  description: 'My custom resource',
-  readCallback: async () => ({
-    contents: [
-      {
-        uri: 'custom://my-data',
-        mimeType: 'application/json',
-        text: JSON.stringify({ data: 'value' }),
-      },
-    ],
-  }),
-})
-```
-
-### Adding Prompts
-
-```typescript
-server.prompt({
-  name: 'my-prompt',
-  description: 'My custom prompt',
-  args: [{ name: 'input', type: 'string', required: true }],
-  cb: async ({ input }) => ({
-    content: [
-      {
-        type: 'text',
-        text: `Process this input: ${input}`,
-      },
-    ],
-  }),
-})
-```
-
-## Testing Your Server
-
-### Using the Inspector UI
-
-1. Start the server: `npm run dev`
-2. Open: `http://localhost:3000/inspector`
-3. Test tools, resources, and prompts interactively
-
-### Direct Browser Access
-
-For External URL widgets:
+## Architecture Overview
 
 ```
-http://localhost:3000/mcp-use/widgets/kanban-board
+┌────────────────────────────────────┐
+│    Your Application / CLI          │
+└────────────────┬───────────────────┘
+                 │ (MCP Protocol)
+┌────────────────▼───────────────────┐
+│   OpenRouter MCP Server            │
+│                                    │
+│  ┌──────────────────────────────┐  │
+│  │  File System Tools (6)       │  │
+│  │  Process Tools (2)           │  │
+│  │  OpenRouter Integration (1)  │  │
+│  └──────────────────────────────┘  │
+└────────────────┬───────────────────┘
+                 │ (HTTPS)
+         ┌───────▼────────┐
+         │ OpenRouter API │
+         │  Grok 4.1 Fast │
+         └────────────────┘
 ```
 
-### Via MCP Client
+**How it works:**
+1. You send queries to the `ask_grok` tool
+2. The server sends your query to OpenRouter with tool definitions
+3. Grok analyzes your request and decides which tools to use
+4. Grok returns its reasoning and the tools it would call (or can execute them)
+5. You get back the results
 
-```typescript
-import { createMCPClient } from 'mcp-use/client'
+## Development
 
-const client = createMCPClient({
-  serverUrl: 'http://localhost:3000/mcp',
-})
-
-await client.connect()
-
-// Test tools
-const result = await client.callTool('greet', { name: 'World' })
-
-// Test resources
-const config = await client.readResource('config://settings')
-
-// Test prompts
-const prompt = await client.getPrompt('review-code', { code: '...' })
-```
-
-## UIResource Types Comparison
-
-| Type             | Use Case            | Complexity | Features                          |
-| ---------------- | ------------------- | ---------- | --------------------------------- |
-| **External URL** | Complex React apps  | High       | Full React, npm packages, routing |
-| **Remote DOM**   | Lightweight widgets | Low        | MCP-UI components only            |
-| **Apps SDK**     | ChatGPT integration | Medium     | OpenAI ecosystem compatibility    |
-
-### When to Use Each
-
-- **External URL**: Complex interactive UIs (dashboards, forms, games)
-- **Remote DOM**: Simple widgets (buttons, cards, polls)
-- **Apps SDK**: ChatGPT-specific integrations
-
-## Environment Variables
+### Run Tests
 
 ```bash
-PORT=3000  # Server port (default: 3000)
+npm test              # Run all tests once
+npm run test:watch   # Run tests in watch mode
 ```
 
-## Build Output
+### Build for Production
 
-After running `npm run build`:
-
+```bash
+npm run build
 ```
-dist/
-├── index.js              # Entry point
-├── src/
-│   ├── server.js         # Compiled server
-│   └── remoteDom/
-│       └── index.js
-└── resources/
-    └── mcp-use/
-        └── widgets/
-            └── kanban-board/
-                └── index.html
+
+Outputs to `dist/` directory.
+
+### Available Scripts
+
+```bash
+npm run dev       # Development with hot reload
+npm run build     # Build for production
+npm start         # Run production build
+npm test          # Run tests once
+npm test:watch   # Run tests in watch mode
+npm run deploy    # Deploy (if configured)
+```
+
+## Documentation
+
+- **[Complete Usage Guide](./docs/USAGE.md)** - Detailed documentation, security warnings, configuration, troubleshooting, and examples
+- **[OpenRouter API Docs](https://openrouter.ai/docs)** - OpenRouter API reference
+- **[MCP Protocol](https://modelcontextprotocol.io/)** - Model Context Protocol specification
+- **[Implementation Plan](./docs/plans/2025-12-08-openrouter-agent-tools.md)** - Development plan and task breakdown
+
+## Configuration
+
+Environment variables (create `.env` from `.env.example`):
+
+```bash
+# Required
+OPENROUTER_API_KEY=sk-or-v1-...        # Your OpenRouter API key
+
+# Optional
+PORT=3000                               # Server port (default: 3000)
+MCP_URL=http://localhost:3000          # Base URL for MCP server
+OPENROUTER_REFERER=http://localhost:3000  # Referer for OpenRouter
+NODE_ENV=development                    # development or production
 ```
 
 ## Troubleshooting
 
-### Widget Not Loading
-
-- Ensure `tsconfig.json` has `"jsx": "react-jsx"`
-- Check `src/resources/` contains your widget file
-- Verify widget is built in `dist/resources/mcp-use/widgets/`
-- Check browser console for errors
-
-### Props Not Passed to Widget
-
-- Widgets receive props as URL query parameters
-- Parse them in `useEffect` with `URLSearchParams`
-- Complex objects are JSON-stringified
-
-### Build Errors
-
-```bash
-# Clean build
-rm -rf dist node_modules
-npm install
-npm run build
-```
-
 ### Port Already in Use
-
 ```bash
-# Change port
 PORT=3001 npm run dev
 ```
 
-## Examples
+### API Key Error
+Ensure `.env` file exists with valid `OPENROUTER_API_KEY`
 
-### Complete Weather Widget
+### Permission Denied Errors
+Check file permissions and ensure the server process has access to the paths you're trying to use
 
-1. **Create widget** (`resources/weather.tsx`):
+**For more troubleshooting help, see [USAGE.md Troubleshooting section](./docs/USAGE.md#troubleshooting)**
 
-```tsx
-import React, { useEffect, useState } from 'react'
-import { createRoot } from 'react-dom/client'
+## Project Structure
 
-const Weather: React.FC = () => {
-  const [city, setCity] = useState('London')
-  const [weather, setWeather] = useState(null)
-
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search)
-    const cityParam = params.get('city')
-    if (cityParam) setCity(cityParam)
-  }, [])
-
-  useEffect(() => {
-    fetch(`https://wttr.in/${city}?format=j1`)
-      .then((r) => r.json())
-      .then(setWeather)
-  }, [city])
-
-  if (!weather) return <div>Loading...</div>
-
-  return (
-    <div style={{ padding: 20 }}>
-      <h1>Weather in {city}</h1>
-      <p>{weather.current_condition[0].temp_C}°C</p>
-    </div>
-  )
-}
-
-const container = document.getElementById('widget-root')
-if (container) createRoot(container).render(<Weather />)
 ```
-
-2. **Register** (`src/server.ts`):
-
-```typescript
-server.uiResource({
-  type: 'externalUrl',
-  name: 'weather-widget',
-  widget: 'weather',
-  title: 'Weather Widget',
-  props: {
-    city: { type: 'string', default: 'London' },
-  },
-})
+openrouter-mcp-server/
+├── index.ts                          # Main MCP server entry point
+├── src/
+│   ├── openrouter-client.ts          # OpenRouter API client
+│   ├── tools/
+│   │   ├── filesystem.ts             # File system tool implementations
+│   │   ├── filesystem.test.ts        # File system tests
+│   │   ├── process.ts                # Process tool implementations
+│   │   └── process.test.ts           # Process tests
+│   └── openrouter-client.test.ts     # Client tests
+├── docs/
+│   ├── USAGE.md                      # Complete usage documentation
+│   └── plans/
+│       └── 2025-12-08-openrouter-agent-tools.md  # Implementation plan
+├── .env.example                      # Environment template
+├── package.json                      # Dependencies
+├── tsconfig.json                     # TypeScript config
+└── README.md                         # This file
 ```
-
-3. **Use**:
-
-```typescript
-await client.callTool('ui_weather-widget', { city: 'Paris' })
-```
-
-## Learn More
-
-- [MCP Documentation](https://modelcontextprotocol.io)
-- [MCP-UI Documentation](https://github.com/idosal/mcp-ui)
-- [mcp-use Documentation](https://github.com/pyroprompt/mcp-use)
-- [React Documentation](https://react.dev/)
-- [OpenAI Apps SDK](https://platform.openai.com/docs/apps)
 
 ## License
 
-MIT
+MIT - See LICENSE file for details
+
+## Support & Feedback
+
+- Check the [USAGE.md](./docs/USAGE.md) documentation first
+- Review the [Troubleshooting section](./docs/USAGE.md#troubleshooting)
+- Report issues on GitHub with:
+  - Clear description of the problem
+  - Steps to reproduce
+  - Error messages (sanitized of API keys)
+  - OS and Node.js version
 
 ---
 
-> 📚 **[View Full Documentation](https://docs.mcp-use.com/typescript/getting-started/quickstart)** - For more guides and advanced features
-
-Happy building! 🚀
+**Happy building!** Start the server and open the Inspector at http://localhost:3000/inspector to begin exploring the tools.
