@@ -8,6 +8,7 @@ import {
   getFileInfo,
 } from "./src/tools/filesystem.js";
 import { executeCommand, listProcesses } from "./src/tools/process.js";
+import { callOpenRouter, OpenRouterTool } from "./src/openrouter-client.js";
 
 const server = createMCPServer("openrouter-agent-tools", {
   version: "1.0.0",
@@ -184,6 +185,187 @@ server.tool({
             text: JSON.stringify(processes, null, 2),
           },
         ],
+      };
+    } catch (error: any) {
+      return {
+        content: [{ type: "text", text: `Error: ${error.message}` }],
+        isError: true,
+      };
+    }
+  },
+});
+
+// OpenRouter Agent Tool
+server.tool({
+  name: "ask_grok",
+  description: "Send a query to Grok AI (x-ai/grok-4.1-fast) with access to all MCP tools. Grok can use tools to complete tasks.",
+  inputs: [
+    { name: "query", type: "string", required: true },
+    { name: "system_prompt", type: "string", required: false },
+  ],
+  cb: async (params: Record<string, any>) => {
+    try {
+      // Convert all registered MCP tools into OpenRouter tool format
+      const tools: OpenRouterTool[] = [
+        {
+          type: "function",
+          function: {
+            name: "read_file",
+            description: "Read the contents of a file",
+            parameters: {
+              type: "object",
+              properties: {
+                path: { type: "string", description: "File path to read" },
+              },
+              required: ["path"],
+            },
+          },
+        },
+        {
+          type: "function",
+          function: {
+            name: "write_file",
+            description: "Write content to a file",
+            parameters: {
+              type: "object",
+              properties: {
+                path: { type: "string", description: "File path to write" },
+                content: { type: "string", description: "Content to write" },
+              },
+              required: ["path", "content"],
+            },
+          },
+        },
+        {
+          type: "function",
+          function: {
+            name: "list_directory",
+            description: "List contents of a directory",
+            parameters: {
+              type: "object",
+              properties: {
+                path: { type: "string", description: "Directory path" },
+              },
+              required: ["path"],
+            },
+          },
+        },
+        {
+          type: "function",
+          function: {
+            name: "create_directory",
+            description: "Create a new directory",
+            parameters: {
+              type: "object",
+              properties: {
+                path: { type: "string", description: "Directory path to create" },
+              },
+              required: ["path"],
+            },
+          },
+        },
+        {
+          type: "function",
+          function: {
+            name: "delete_file",
+            description: "Delete a file",
+            parameters: {
+              type: "object",
+              properties: {
+                path: { type: "string", description: "File path to delete" },
+              },
+              required: ["path"],
+            },
+          },
+        },
+        {
+          type: "function",
+          function: {
+            name: "get_file_info",
+            description: "Get information about a file or directory",
+            parameters: {
+              type: "object",
+              properties: {
+                path: { type: "string", description: "Path to inspect" },
+              },
+              required: ["path"],
+            },
+          },
+        },
+        {
+          type: "function",
+          function: {
+            name: "execute_command",
+            description: "Execute a shell command",
+            parameters: {
+              type: "object",
+              properties: {
+                command: { type: "string", description: "Command to execute" },
+                cwd: { type: "string", description: "Working directory (optional)" },
+              },
+              required: ["command"],
+            },
+          },
+        },
+        {
+          type: "function",
+          function: {
+            name: "list_processes",
+            description: "List running processes",
+            parameters: { type: "object", properties: {} },
+          },
+        },
+      ];
+
+      // Build messages array
+      const messages = [];
+
+      if (params.system_prompt) {
+        messages.push({
+          role: "system" as const,
+          content: params.system_prompt as string,
+        });
+      }
+
+      messages.push({
+        role: "user" as const,
+        content: params.query as string,
+      });
+
+      // Call OpenRouter with tools
+      const response = await callOpenRouter({
+        model: "x-ai/grok-4.1-fast",
+        messages,
+        tools,
+        temperature: 0.7,
+      });
+
+      const choice = response.choices[0];
+      let result = "";
+
+      // Handle tool calls
+      if (choice.message.tool_calls && choice.message.tool_calls.length > 0) {
+        result += "Grok wants to use the following tools:\n\n";
+
+        for (const toolCall of choice.message.tool_calls) {
+          const toolName = toolCall.function.name;
+          const toolArgs = JSON.parse(toolCall.function.arguments);
+
+          result += `Tool: ${toolName}\n`;
+          result += `Arguments: ${JSON.stringify(toolArgs, null, 2)}\n\n`;
+        }
+
+        result += "\nNote: Tool execution results would require a follow-up implementation with tool execution loop.\n";
+      }
+
+      if (choice.message.content) {
+        result += `\nGrok's Response:\n${choice.message.content}`;
+      }
+
+      result += `\n\nUsage: ${response.usage.total_tokens} tokens (prompt: ${response.usage.prompt_tokens}, completion: ${response.usage.completion_tokens})`;
+
+      return {
+        content: [{ type: "text", text: result }],
       };
     } catch (error: any) {
       return {
