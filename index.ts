@@ -1,101 +1,200 @@
 import { createMCPServer } from "mcp-use/server";
+import {
+  readFileContent,
+  writeFileContent,
+  listDirectory,
+  createDirectory,
+  deleteFile,
+  getFileInfo,
+} from "./src/tools/filesystem.js";
+import { executeCommand, listProcesses } from "./src/tools/process.js";
 
-// Create MCP server instance
-const server = createMCPServer("my-mcp-server", {
+const server = createMCPServer("openrouter-agent-tools", {
   version: "1.0.0",
-  description: "My first MCP server with all features",
-  baseUrl: process.env.MCP_URL || "http://localhost:3000", // Full base URL (e.g., https://myserver.com)
+  description: "MCP server providing system tools for OpenRouter agents",
+  baseUrl: process.env.MCP_URL || "http://localhost:3000",
 });
 
-/**
- * Define UI Widgets
- * All React components in the `resources/` folder
- * are automatically registered as MCP tools and resources.
- *
- * Just export widgetMetadata with description and Zod schema,
- * and mcp-use handles the rest!
- *
- * It will automatically add to your MCP server:
- * - server.tool('kanban-board')
- * - server.tool('display-weather')
- * - server.resource('ui://widget/kanban-board')
- * - server.resource('ui://widget/display-weather')
- *
- * Docs: https://docs.mcp-use.com/typescript/server/ui-widgets
- */
-
-/*
- * Define MCP tools
- * Docs: https://docs.mcp-use.com/typescript/server/tools
- */
+// File System Tools
 server.tool({
-  name: "fetch-weather",
-  description: "Fetch the weather for a city",
-  inputs: [{ name: "city", type: "string", required: true }],
+  name: "read_file",
+  description: "Read the contents of a file",
+  inputs: [{ name: "path", type: "string", required: true }],
   cb: async (params: Record<string, any>) => {
-    const city = params.city as string;
-    const response = await fetch(`https://wttr.in/${city}?format=j1`);
-    const data: any = await response.json();
-    const current = data.current_condition[0];
-    return {
-      content: [
-        {
-          type: "text",
-          text: `The weather in ${city} is ${current.weatherDesc[0].value}. Temperature: ${current.temp_C}°C, Humidity: ${current.humidity}%`,
-        },
-      ],
-    };
+    try {
+      const content = await readFileContent(params.path as string);
+      return {
+        content: [{ type: "text", text: content }],
+      };
+    } catch (error: any) {
+      return {
+        content: [{ type: "text", text: `Error: ${error.message}` }],
+        isError: true,
+      };
+    }
   },
 });
 
-/*
- * Define MCP resources
- * Docs: https://docs.mcp-use.com/typescript/server/resources
- */
-server.resource({
-  name: "config",
-  uri: "config://settings",
-  mimeType: "application/json",
-  description: "Server configuration",
-  readCallback: async () => ({
-    contents: [
-      {
-        uri: "config://settings",
-        mimeType: "application/json",
-        text: JSON.stringify({
-          theme: "dark",
-          language: "en",
-        }),
-      },
-    ],
-  }),
+server.tool({
+  name: "write_file",
+  description: "Write content to a file",
+  inputs: [
+    { name: "path", type: "string", required: true },
+    { name: "content", type: "string", required: true },
+  ],
+  cb: async (params: Record<string, any>) => {
+    try {
+      await writeFileContent(params.path as string, params.content as string);
+      return {
+        content: [{ type: "text", text: `Successfully wrote to ${params.path}` }],
+      };
+    } catch (error: any) {
+      return {
+        content: [{ type: "text", text: `Error: ${error.message}` }],
+        isError: true,
+      };
+    }
+  },
 });
 
-/*
- * Define MCP prompts
- * Docs: https://docs.mcp-use.com/typescript/server/prompts
- */
-server.prompt({
-  name: "review-code",
-  description: "Review code for best practices and potential issues",
-  args: [{ name: "code", type: "string", required: true }],
+server.tool({
+  name: "list_directory",
+  description: "List contents of a directory",
+  inputs: [{ name: "path", type: "string", required: true }],
   cb: async (params: Record<string, any>) => {
-    const { code } = params;
-    return {
-      messages: [
-        {
-          role: "user",
-          content: {
+    try {
+      const files = await listDirectory(params.path as string);
+      return {
+        content: [
+          { type: "text", text: `Files in ${params.path}:\n${files.join('\n')}` },
+        ],
+      };
+    } catch (error: any) {
+      return {
+        content: [{ type: "text", text: `Error: ${error.message}` }],
+        isError: true,
+      };
+    }
+  },
+});
+
+server.tool({
+  name: "create_directory",
+  description: "Create a new directory",
+  inputs: [{ name: "path", type: "string", required: true }],
+  cb: async (params: Record<string, any>) => {
+    try {
+      await createDirectory(params.path as string);
+      return {
+        content: [{ type: "text", text: `Directory created: ${params.path}` }],
+      };
+    } catch (error: any) {
+      return {
+        content: [{ type: "text", text: `Error: ${error.message}` }],
+        isError: true,
+      };
+    }
+  },
+});
+
+server.tool({
+  name: "delete_file",
+  description: "Delete a file",
+  inputs: [{ name: "path", type: "string", required: true }],
+  cb: async (params: Record<string, any>) => {
+    try {
+      await deleteFile(params.path as string);
+      return {
+        content: [{ type: "text", text: `File deleted: ${params.path}` }],
+      };
+    } catch (error: any) {
+      return {
+        content: [{ type: "text", text: `Error: ${error.message}` }],
+        isError: true,
+      };
+    }
+  },
+});
+
+server.tool({
+  name: "get_file_info",
+  description: "Get information about a file or directory",
+  inputs: [{ name: "path", type: "string", required: true }],
+  cb: async (params: Record<string, any>) => {
+    try {
+      const info = await getFileInfo(params.path as string);
+      return {
+        content: [
+          {
             type: "text",
-            text: `Please review this code:\n\n${code}`,
+            text: JSON.stringify(info, null, 2),
           },
-        },
-      ],
-    };
+        ],
+      };
+    } catch (error: any) {
+      return {
+        content: [{ type: "text", text: `Error: ${error.message}` }],
+        isError: true,
+      };
+    }
+  },
+});
+
+// Process Tools
+server.tool({
+  name: "execute_command",
+  description: "Execute a shell command",
+  inputs: [
+    { name: "command", type: "string", required: true },
+    { name: "cwd", type: "string", required: false },
+  ],
+  cb: async (params: Record<string, any>) => {
+    try {
+      const result = await executeCommand(params.command as string, {
+        cwd: params.cwd as string | undefined,
+      });
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Exit Code: ${result.exitCode}\n\nStdout:\n${result.stdout}\n\nStderr:\n${result.stderr}`,
+          },
+        ],
+      };
+    } catch (error: any) {
+      return {
+        content: [{ type: "text", text: `Error: ${error.message}` }],
+        isError: true,
+      };
+    }
+  },
+});
+
+server.tool({
+  name: "list_processes",
+  description: "List running processes",
+  inputs: [],
+  cb: async () => {
+    try {
+      const processes = await listProcesses();
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify(processes, null, 2),
+          },
+        ],
+      };
+    } catch (error: any) {
+      return {
+        content: [{ type: "text", text: `Error: ${error.message}` }],
+        isError: true,
+      };
+    }
   },
 });
 
 const PORT = process.env.PORT ? parseInt(process.env.PORT) : 3000;
-console.log(`Server running on port ${PORT}`);
-// Start the server
+console.log(`OpenRouter Agent Tools MCP Server running on port ${PORT}`);
+console.log(`Inspector available at: http://localhost:${PORT}/inspector`);
 server.listen(PORT);
