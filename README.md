@@ -157,6 +157,41 @@ Grok will:
 }
 ```
 
+## Testing with claude-mcp-cli
+
+When testing parameterless tools with `claude-mcp-cli`, you must provide an empty object:
+
+```bash
+# Correct: Provide empty object for parameterless tools
+claude-mcp-cli -s openrouter-agent tool call get_agent_history -i '{}'
+claude-mcp-cli -s openrouter-agent tool call list_active_tasks -i '{}'
+claude-mcp-cli -s openrouter-agent tool call clear_agent_history -i '{}'
+
+# Incorrect: Omitting -i flag will cause validation error
+claude-mcp-cli -s openrouter-agent tool call get_agent_history
+# Error: Invalid input: expected record, received null
+```
+
+**Why?** The MCP specification requires empty objects `{}` for tools without parameters. Some CLI tools send `null` instead, causing validation errors. This is expected behavior per the MCP spec.
+
+**Note**: This limitation only affects CLI testing. When used from Claude Code/Desktop, these tools work correctly without any special handling.
+
+### Testing Tools with Parameters
+
+```bash
+# execute_task_autonomously requires task parameter
+claude-mcp-cli -s openrouter-agent tool call execute_task_autonomously -i '{"task": "Calculate 2 + 2"}'
+
+# get_task_status requires taskId parameter
+claude-mcp-cli -s openrouter-agent tool call get_task_status -i '{"taskId": "some-task-id"}'
+```
+
+### Known Limitations
+
+The `execute_task_autonomously` tool requires Claude Code's sampling capability and cannot be tested via claude-mcp-cli. Test this tool directly from Claude Code instead.
+
+See [TEST_REPORT.md](TEST_REPORT.md) for comprehensive test results including validation, error handling, and concurrent request testing.
+
 ## Architecture Overview
 
 ```
