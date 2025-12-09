@@ -1,369 +1,35 @@
 import { createMCPServer } from "mcp-use/server";
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import {
-  readFileContent,
-  writeFileContent,
-  listDirectory,
-  createDirectory,
-  deleteFile,
-  getFileInfo,
-} from "./src/tools/filesystem.js";
-import { executeCommand, listProcesses } from "./src/tools/process.js";
-import { callOpenRouter, OpenRouterTool } from "./src/openrouter-client.js";
+  initializeAgent,
+  getAgentHistory,
+  clearAgentHistory,
+  cleanupAgent
+} from "./src/tools/agent-tool.js";
+import {
+  executeTaskAutonomously,
+  getTaskStatus,
+  listActiveTasks
+} from "./src/tools/autonomous-task-agent.js";
 
-const server = createMCPServer("openrouter-agent-tools", {
+const server = createMCPServer("openrouter-agent", {
   version: "1.0.0",
-  description: "MCP server providing system tools for OpenRouter agents",
+  description: "Autonomous agent powered by Grok 4.1 Fast via OpenRouter with code execution capabilities",
   baseUrl: process.env.MCP_URL || "http://localhost:3000",
 });
 
-// File System Tools
-server.tool({
-  name: "read_file",
-  description: "Read the contents of a file",
-  inputs: [{ name: "path", type: "string", required: true }],
-  cb: async (params: Record<string, any>) => {
-    try {
-      const content = await readFileContent(params.path as string);
-      return {
-        content: [{ type: "text", text: content }],
-      };
-    } catch (error: any) {
-      return {
-        content: [{ type: "text", text: `Error: ${error.message}` }],
-        isError: true,
-      };
-    }
-  },
-});
+// === TOOLS FOR CLAUDE ===
 
+// 1. Execute Task
 server.tool({
-  name: "write_file",
-  description: "Write content to a file",
+  name: "execute_task_autonomously",
+  description: "Send a task to the autonomous agent. The agent will break it down into steps, execute them, and ask Claude for help (via sampling) when stuck. The agent has access to Python code execution. You can send multiple tasks - they will run concurrently.",
   inputs: [
-    { name: "path", type: "string", required: true },
-    { name: "content", type: "string", required: true },
+    { name: "task", type: "string", required: true }
   ],
-  cb: async (params: Record<string, any>) => {
+  cb: async (params: Record<string, any>, ctx?: any) => {
     try {
-      await writeFileContent(params.path as string, params.content as string);
-      return {
-        content: [{ type: "text", text: `Successfully wrote to ${params.path}` }],
-      };
-    } catch (error: any) {
-      return {
-        content: [{ type: "text", text: `Error: ${error.message}` }],
-        isError: true,
-      };
-    }
-  },
-});
-
-server.tool({
-  name: "list_directory",
-  description: "List contents of a directory",
-  inputs: [{ name: "path", type: "string", required: true }],
-  cb: async (params: Record<string, any>) => {
-    try {
-      const files = await listDirectory(params.path as string);
-      return {
-        content: [
-          { type: "text", text: `Files in ${params.path}:\n${files.join('\n')}` },
-        ],
-      };
-    } catch (error: any) {
-      return {
-        content: [{ type: "text", text: `Error: ${error.message}` }],
-        isError: true,
-      };
-    }
-  },
-});
-
-server.tool({
-  name: "create_directory",
-  description: "Create a new directory",
-  inputs: [{ name: "path", type: "string", required: true }],
-  cb: async (params: Record<string, any>) => {
-    try {
-      await createDirectory(params.path as string);
-      return {
-        content: [{ type: "text", text: `Directory created: ${params.path}` }],
-      };
-    } catch (error: any) {
-      return {
-        content: [{ type: "text", text: `Error: ${error.message}` }],
-        isError: true,
-      };
-    }
-  },
-});
-
-server.tool({
-  name: "delete_file",
-  description: "Delete a file",
-  inputs: [{ name: "path", type: "string", required: true }],
-  cb: async (params: Record<string, any>) => {
-    try {
-      await deleteFile(params.path as string);
-      return {
-        content: [{ type: "text", text: `File deleted: ${params.path}` }],
-      };
-    } catch (error: any) {
-      return {
-        content: [{ type: "text", text: `Error: ${error.message}` }],
-        isError: true,
-      };
-    }
-  },
-});
-
-server.tool({
-  name: "get_file_info",
-  description: "Get information about a file or directory",
-  inputs: [{ name: "path", type: "string", required: true }],
-  cb: async (params: Record<string, any>) => {
-    try {
-      const info = await getFileInfo(params.path as string);
-      return {
-        content: [
-          {
-            type: "text",
-            text: JSON.stringify(info, null, 2),
-          },
-        ],
-      };
-    } catch (error: any) {
-      return {
-        content: [{ type: "text", text: `Error: ${error.message}` }],
-        isError: true,
-      };
-    }
-  },
-});
-
-// Process Tools
-server.tool({
-  name: "execute_command",
-  description: "Execute a shell command",
-  inputs: [
-    { name: "command", type: "string", required: true },
-    { name: "cwd", type: "string", required: false },
-  ],
-  cb: async (params: Record<string, any>) => {
-    try {
-      const result = await executeCommand(params.command as string, {
-        cwd: params.cwd as string | undefined,
-      });
-      return {
-        content: [
-          {
-            type: "text",
-            text: `Exit Code: ${result.exitCode}\n\nStdout:\n${result.stdout}\n\nStderr:\n${result.stderr}`,
-          },
-        ],
-      };
-    } catch (error: any) {
-      return {
-        content: [{ type: "text", text: `Error: ${error.message}` }],
-        isError: true,
-      };
-    }
-  },
-});
-
-server.tool({
-  name: "list_processes",
-  description: "List running processes",
-  inputs: [],
-  cb: async () => {
-    try {
-      const processes = await listProcesses();
-      return {
-        content: [
-          {
-            type: "text",
-            text: JSON.stringify(processes, null, 2),
-          },
-        ],
-      };
-    } catch (error: any) {
-      return {
-        content: [{ type: "text", text: `Error: ${error.message}` }],
-        isError: true,
-      };
-    }
-  },
-});
-
-// OpenRouter Agent Tool
-server.tool({
-  name: "ask_grok",
-  description: "Send a query to Grok AI (x-ai/grok-4.1-fast) with access to all MCP tools. Grok can use tools to complete tasks.",
-  inputs: [
-    { name: "query", type: "string", required: true },
-    { name: "system_prompt", type: "string", required: false },
-  ],
-  cb: async (params: Record<string, any>) => {
-    try {
-      // Convert all registered MCP tools into OpenRouter tool format
-      const tools: OpenRouterTool[] = [
-        {
-          type: "function",
-          function: {
-            name: "read_file",
-            description: "Read the contents of a file",
-            parameters: {
-              type: "object",
-              properties: {
-                path: { type: "string", description: "File path to read" },
-              },
-              required: ["path"],
-            },
-          },
-        },
-        {
-          type: "function",
-          function: {
-            name: "write_file",
-            description: "Write content to a file",
-            parameters: {
-              type: "object",
-              properties: {
-                path: { type: "string", description: "File path to write" },
-                content: { type: "string", description: "Content to write" },
-              },
-              required: ["path", "content"],
-            },
-          },
-        },
-        {
-          type: "function",
-          function: {
-            name: "list_directory",
-            description: "List contents of a directory",
-            parameters: {
-              type: "object",
-              properties: {
-                path: { type: "string", description: "Directory path" },
-              },
-              required: ["path"],
-            },
-          },
-        },
-        {
-          type: "function",
-          function: {
-            name: "create_directory",
-            description: "Create a new directory",
-            parameters: {
-              type: "object",
-              properties: {
-                path: { type: "string", description: "Directory path to create" },
-              },
-              required: ["path"],
-            },
-          },
-        },
-        {
-          type: "function",
-          function: {
-            name: "delete_file",
-            description: "Delete a file",
-            parameters: {
-              type: "object",
-              properties: {
-                path: { type: "string", description: "File path to delete" },
-              },
-              required: ["path"],
-            },
-          },
-        },
-        {
-          type: "function",
-          function: {
-            name: "get_file_info",
-            description: "Get information about a file or directory",
-            parameters: {
-              type: "object",
-              properties: {
-                path: { type: "string", description: "Path to inspect" },
-              },
-              required: ["path"],
-            },
-          },
-        },
-        {
-          type: "function",
-          function: {
-            name: "execute_command",
-            description: "Execute a shell command",
-            parameters: {
-              type: "object",
-              properties: {
-                command: { type: "string", description: "Command to execute" },
-                cwd: { type: "string", description: "Working directory (optional)" },
-              },
-              required: ["command"],
-            },
-          },
-        },
-        {
-          type: "function",
-          function: {
-            name: "list_processes",
-            description: "List running processes",
-            parameters: { type: "object", properties: {} },
-          },
-        },
-      ];
-
-      // Build messages array
-      const messages = [];
-
-      if (params.system_prompt) {
-        messages.push({
-          role: "system" as const,
-          content: params.system_prompt as string,
-        });
-      }
-
-      messages.push({
-        role: "user" as const,
-        content: params.query as string,
-      });
-
-      // Call OpenRouter with tools
-      const response = await callOpenRouter({
-        model: "x-ai/grok-4.1-fast",
-        messages,
-        tools,
-        temperature: 0.7,
-      });
-
-      const choice = response.choices[0];
-      let result = "";
-
-      // Handle tool calls
-      if (choice.message.tool_calls && choice.message.tool_calls.length > 0) {
-        result += "Grok wants to use the following tools:\n\n";
-
-        for (const toolCall of choice.message.tool_calls) {
-          const toolName = toolCall.function.name;
-          const toolArgs = JSON.parse(toolCall.function.arguments);
-
-          result += `Tool: ${toolName}\n`;
-          result += `Arguments: ${JSON.stringify(toolArgs, null, 2)}\n\n`;
-        }
-
-        result += "\nNote: Tool execution results would require a follow-up implementation with tool execution loop.\n";
-      }
-
-      if (choice.message.content) {
-        result += `\nGrok's Response:\n${choice.message.content}`;
-      }
-
-      result += `\n\nUsage: ${response.usage.total_tokens} tokens (prompt: ${response.usage.prompt_tokens}, completion: ${response.usage.completion_tokens})`;
-
+      const result = await executeTaskAutonomously(params.task as string, ctx);
       return {
         content: [{ type: "text", text: result }],
       };
@@ -376,7 +42,185 @@ server.tool({
   },
 });
 
-const PORT = process.env.PORT ? parseInt(process.env.PORT) : 3000;
-console.log(`OpenRouter Agent Tools MCP Server running on port ${PORT}`);
-console.log(`Inspector available at: http://localhost:${PORT}/inspector`);
-server.listen(PORT);
+// 2. Get Agent History
+server.tool({
+  name: "get_agent_history",
+  description: "View the conversation history with the Grok agent",
+  inputs: [],
+  cb: async () => {
+    try {
+      const history = getAgentHistory();
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify(history, null, 2),
+          },
+        ],
+      };
+    } catch (error: any) {
+      return {
+        content: [{ type: "text", text: `Error: ${error.message}` }],
+        isError: true,
+      };
+    }
+  },
+});
+
+// 3. Clear Agent History
+server.tool({
+  name: "clear_agent_history",
+  description: "Clear the agent's conversation history (useful to start fresh)",
+  inputs: [],
+  cb: async () => {
+    try {
+      clearAgentHistory();
+      return {
+        content: [{ type: "text", text: "Agent history cleared" }],
+      };
+    } catch (error: any) {
+      return {
+        content: [{ type: "text", text: `Error: ${error.message}` }],
+        isError: true,
+      };
+    }
+  },
+});
+
+// 4. Get Task Status
+server.tool({
+  name: "get_task_status",
+  description: "Check the status of a specific running task by its ID",
+  inputs: [
+    { name: "taskId", type: "string", required: true }
+  ],
+  cb: async (params: Record<string, any>) => {
+    try {
+      const status = getTaskStatus(params.taskId as string);
+      if (!status) {
+        return {
+          content: [{ type: "text", text: "Task not found" }],
+          isError: true,
+        };
+      }
+      return {
+        content: [{ type: "text", text: JSON.stringify(status, null, 2) }],
+      };
+    } catch (error: any) {
+      return {
+        content: [{ type: "text", text: `Error: ${error.message}` }],
+        isError: true,
+      };
+    }
+  },
+});
+
+// 5. List Active Tasks
+server.tool({
+  name: "list_active_tasks",
+  description: "See all currently running autonomous tasks",
+  inputs: [],
+  cb: async () => {
+    try {
+      const tasks = listActiveTasks();
+      return {
+        content: [{ type: "text", text: JSON.stringify(tasks, null, 2) }],
+      };
+    } catch (error: any) {
+      return {
+        content: [{ type: "text", text: `Error: ${error.message}` }],
+        isError: true,
+      };
+    }
+  },
+});
+
+// === AGENT SETUP ===
+// The agent internally has access to run_python from mcp-server-code-execution-mode
+
+// Auto-rotate ports if in use
+async function findAvailablePort(startPort: number = 3000, maxAttempts: number = 10): Promise<number> {
+  const net = await import('net');
+
+  for (let port = startPort; port < startPort + maxAttempts; port++) {
+    const isAvailable = await new Promise<boolean>((resolve) => {
+      const testServer = net.createServer();
+
+      testServer.once('error', (err: any) => {
+        if (err.code === 'EADDRINUSE') {
+          resolve(false);
+        } else {
+          resolve(false);
+        }
+      });
+
+      testServer.once('listening', () => {
+        testServer.close();
+        resolve(true);
+      });
+
+      testServer.listen(port);
+    });
+
+    if (isAvailable) {
+      return port;
+    }
+  }
+
+  throw new Error(`No available ports found in range ${startPort}-${startPort + maxAttempts - 1}`);
+}
+
+// Initialize agent on startup
+console.log('🤖 Initializing OpenRouter Agent...');
+try {
+  await initializeAgent();
+  console.log('✅ Agent ready');
+} catch (error) {
+  console.error('❌ Failed to initialize agent:', error);
+  console.log('⚠️  Server will start but agent tools will not be available');
+}
+
+// Note: Custom Express routes removed - OpenRouter agent is now just an MCP server
+// that provides tools for Claude to use. The agent internally connects to
+// mcp-server-code-execution-mode for code execution capabilities.
+console.log('✅ OpenRouter Agent MCP Server ready');
+
+// Detect stdio mode: when stdin is piped (not a TTY), we're in stdio mode
+const isStdioMode = !process.stdin.isTTY;
+
+if (!isStdioMode) {
+  // Start HTTP server only when NOT in stdio mode
+  const preferredPort = process.env.PORT ? parseInt(process.env.PORT) : 3000;
+  const PORT = await findAvailablePort(preferredPort);
+
+  if (PORT !== preferredPort) {
+    console.log(`⚠️  Port ${preferredPort} was in use, using port ${PORT} instead`);
+  }
+
+  console.log(`✓ OpenRouter Agent Tools MCP Server running on port ${PORT}`);
+  console.log(`✓ Inspector available at: http://localhost:${PORT}/inspector`);
+  console.log(`✓ MCP endpoint: http://localhost:${PORT}/mcp`);
+  console.log(`✓ Agent SSE endpoint: http://localhost:${PORT}/agent/stream`);
+  console.log(`✓ Agent status: http://localhost:${PORT}/agent/status`);
+  server.listen(PORT);
+} else {
+  // In stdio mode, connect the native MCP server to stdio transport
+  console.error('✓ Running in stdio mode');
+  const transport = new StdioServerTransport();
+  // Access the native server through the deprecated 'server' getter
+  await (server as any).server.connect(transport);
+  console.error('✓ Stdio transport connected');
+}
+
+// Add graceful shutdown
+process.on('SIGTERM', async () => {
+  console.log('🛑 SIGTERM received, shutting down gracefully...');
+  await cleanupAgent();
+  process.exit(0);
+});
+
+process.on('SIGINT', async () => {
+  console.log('🛑 SIGINT received, shutting down gracefully...');
+  await cleanupAgent();
+  process.exit(0);
+});

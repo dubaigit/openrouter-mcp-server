@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "mcp-server-code-execution-mode": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--directory",
+        "/Users/dda573/mcp-server-code-execution-mode",
+        "python",
+        "mcp_server_code_execution_mode.py"
+      ],
+      "env": {
+        "MCP_BRIDGE_RUNTIME": "conda"
+      }
+    }
+  }
+}

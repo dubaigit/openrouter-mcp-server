@@ -1,6 +1,11 @@
 # Dependencies
 node_modules/
 
+# Python
+venv/
+__pycache__/
+*.pyc
+
 # Build output
 dist/
 build/
@@ -45,3 +50,6 @@ coverage/
 # Temporary files
 tmp/
 temp/
+
+# Docdex index
+.docdex/

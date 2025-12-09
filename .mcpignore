@@ -1,0 +1,25 @@
+# Ignore node_modules - will be installed on cloud
+node_modules/
+
+# Ignore Python virtual environment
+venv/
+__pycache__/
+*.pyc
+
+# Ignore git
+.git/
+
+# Ignore test/dev files
+*.md
+*.png
+*.json.bak
+
+# Ignore local env files with secrets
+.env
+
+# Ignore mcp-use local files
+.mcp-use/
+
+# Ignore plans and docs folders
+plans/
+docs/
